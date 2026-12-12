@@ -1,3 +1,4 @@
+// 2026-12-12 · 骑迹 HD，基于 NinebotDash 的非官方修改版。
 // Copyright (c) 2026 Fancy (zyfzsi) <https://github.com/zyfzsi/NinebotDash>
 // SPDX-License-Identifier: GPL-3.0-only
 // Licensed under the GNU General Public License v3.0 with additional terms under Section 7 (see NOTICE).
@@ -25,7 +26,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Fetches, dark-styles, and LRU-caches quantized 512x512 Amap static map tiles on Android.
+ * Fetches, dark-styles, and LRU-caches quantized Amap static map tiles on Android.
  * Resolves a validated internet `Network` (preferring cellular when Wi-Fi is a no-internet dashboard AP)
  * and scopes all async fetches by generation so `clearCache()` immediately invalidates in-flight work.
  */
@@ -51,6 +52,8 @@ class AndroidDarkMapTileManager(private val appContext: Context) {
         const val GRID_STEP_PX = 128.0
         const val FULL_SCREEN_GRID_STEP_PX = 192.0
         private const val MAX_CACHED_TILES = 24
+        // 一张 2048² 的 ARGB 图约 16 MiB，按实际占用限制缓存，兼顾低内存设备。
+        private val maxCacheBytes = min(64L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 4)
         private const val MAX_FAILED_CELLS = 64
         private const val MAX_CONCURRENT_FETCHES = 2
 
@@ -100,6 +103,7 @@ class AndroidDarkMapTileManager(private val appContext: Context) {
         /** Deterministic daylight-to-dark-cockpit pixel transform matching iOS `DarkMapTileProcessor`. */
         fun decodeAndDarkStyle(bytes: ByteArray): Bitmap? {
             val opts = BitmapFactory.Options().apply {
+                inMutable = true
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
             val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
@@ -109,18 +113,21 @@ class AndroidDarkMapTileManager(private val appContext: Context) {
                 raw.recycle()
                 return null
             }
-            val pixels = IntArray(w * h)
-            raw.getPixels(pixels, 0, w, 0, 0, w, h)
-            raw.recycle()
-
-            for (i in pixels.indices) {
-                val px = pixels[i]
-                val r = (px ushr 16) and 0xFF
-                val g = (px ushr 8) and 0xFF
-                val b = px and 0xFF
-                pixels[i] = transformDaylightMapPixel(r, g, b)
+            // 分块原地转换，避免高清夜图同时分配两张位图和整图像素数组。
+            val pixels = IntArray(w * 64)
+            for (y in 0 until h step 64) {
+                val rows = min(64, h - y)
+                raw.getPixels(pixels, 0, w, 0, y, w, rows)
+                for (i in 0 until w * rows) {
+                    val px = pixels[i]
+                    val r = (px ushr 16) and 0xFF
+                    val g = (px ushr 8) and 0xFF
+                    val b = px and 0xFF
+                    pixels[i] = transformDaylightMapPixel(r, g, b)
+                }
+                raw.setPixels(pixels, 0, w, 0, y, w, rows)
             }
-            return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+            return raw
         }
 
         fun transformDaylightMapPixel(r: Int, g: Int, b: Int): Int {
@@ -276,7 +283,14 @@ class AndroidDarkMapTileManager(private val appContext: Context) {
         expectedGeneration: Long
     ) {
         try {
-            val bytes = client.fetchStaticMapBytes(apiKey, cell.center, cell.zoom, sizePx)
+            val fullScreen = sizePx == FULL_SCREEN_TILE_SIZE_PX
+            val bytes = try {
+                client.fetchStaticMapBytes(apiKey, cell.center, cell.zoom, sizePx, highResolution = fullScreen)
+            } catch (ex: AmapNavigationException) {
+                // 仅高清参数被拒时回退一次，鉴权、配额等错误沿用原冷却策略。
+                if (!fullScreen || ex.code != "infocode_20000") throw ex
+                client.fetchStaticMapBytes(apiKey, cell.center, cell.zoom, sizePx)
+            }
             if (Thread.currentThread().isInterrupted) return
             val bmp = when (styleMode) {
                 StyleMode.DARK_COCKPIT -> decodeAndDarkStyle(bytes)
@@ -287,10 +301,13 @@ class AndroidDarkMapTileManager(private val appContext: Context) {
                 inFlight.remove(key)
                 failedCooldownUntil.remove(key)
                 val tok = nextToken++
-                val actualTilePx = if (bmp.width == bmp.height && bmp.width >= 256) bmp.width else sizePx
-                val entry = CachedTile(cell, bmp, tok, actualTilePx, styleMode)
+                // 高清图 2048 像素仍覆盖 zoom 16 的 1024 个逻辑像素。
+                // 路线、车标和切图锚点必须与底图使用同一坐标系。
+                val entry = CachedTile(cell, bmp, tok, sizePx, styleMode)
                 cache[key] = entry
-                while (cache.size > MAX_CACHED_TILES) {
+                while (cache.size > MAX_CACHED_TILES ||
+                    (cache.size > 1 && cache.values.sumOf { it.bitmap.allocationByteCount.toLong() } > maxCacheBytes)
+                ) {
                     val eldestKey = cache.entries.firstOrNull()?.key ?: break
                     cache.remove(eldestKey)
                 }

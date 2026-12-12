@@ -1,3 +1,4 @@
+// 2026-12-12 · 骑迹 HD，基于 NinebotDash 的非官方修改版。
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
@@ -47,7 +48,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.zyfzsi.ninebotdash"
+        applicationId = "io.github.u1101445525.rideatlas"
         minSdk = 26
         targetSdk = 35
         versionCode = 34

@@ -1,3 +1,4 @@
+// 2026-12-12 · 骑迹 HD，基于 NinebotDash 的非官方修改版。
 // Copyright (c) 2026 Fancy (zyfzsi) <https://github.com/zyfzsi/NinebotDash>
 // SPDX-License-Identifier: GPL-3.0-only
 // Licensed under the GNU General Public License v3.0 with additional terms under Section 7 (see NOTICE).
@@ -143,14 +144,17 @@ class AmapWebServiceClient(
             rawKey: String,
             centerGcj02: NavigationGeoPoint,
             zoom: Int = 16,
-            sizePx: Int = 512
+            sizePx: Int = 512,
+            highResolution: Boolean = false
         ): String? {
             val key = normalizedKey(rawKey)
             if (key.isEmpty()) return null
             val z = max(3, min(17, zoom))
             val loc = encodeQueryComponent(centerGcj02.amapLngLatString)
             val k = encodeQueryComponent(key)
-            return "$BASE_URL/v3/staticmap?key=$k&location=$loc&zoom=$z&size=${sizePx}*${sizePx}&scale=1"
+            // 高德最高级别无法再放大一级，此时保持原图以免改变底图覆盖范围。
+            val scale = if (highResolution && z < 17) 2 else 1
+            return "$BASE_URL/v3/staticmap?key=$k&location=$loc&zoom=$z&size=${sizePx}*${sizePx}&scale=$scale"
         }
 
         private fun encodeQueryComponent(value: String): String =
@@ -629,9 +633,10 @@ class AmapWebServiceClient(
         rawKey: String,
         centerGcj02: NavigationGeoPoint,
         zoom: Int = 16,
-        sizePx: Int = 512
+        sizePx: Int = 512,
+        highResolution: Boolean = false
     ): ByteArray {
-        val urlStr = buildStaticMapUrl(rawKey, centerGcj02, zoom, sizePx)
+        val urlStr = buildStaticMapUrl(rawKey, centerGcj02, zoom, sizePx, highResolution)
             ?: throw AmapNavigationException("MISSING_KEY", "请先配置您自己的高德地图 Key")
         val bytes = httpGetBytes(URL(urlStr))
         val isPng = bytes.size > 16 &&

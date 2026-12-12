@@ -1,3 +1,4 @@
+// 2026-12-12 · 骑迹 HD，基于 NinebotDash 的非官方修改版。
 // Copyright (c) 2026 Fancy (zyfzsi) <https://github.com/zyfzsi/NinebotDash>
 // SPDX-License-Identifier: GPL-3.0-only
 // Licensed under the GNU General Public License v3.0 with additional terms under Section 7 (see NOTICE).
@@ -2448,6 +2449,20 @@ class NinebotDashCoreTest {
         assertTrue(rejLogs.any { it.contains("0x5D摘要：") && it.contains("idx=2") })
         assertFalse(rejLogs.joinToString("\n").lowercase().contains(VEC_BLE_KEY_HEX_16))
         rejClient.shutdown()
+    }
+
+    @Test
+    fun testStaticMapDensityPreservesCoverage() {
+        val center = NavigationGeoPoint(39.9087, 116.3975)
+        val normal = AmapWebServiceClient.buildStaticMapUrl("test", center, sizePx = 1024)!!
+        val hd = AmapWebServiceClient.buildStaticMapUrl("test", center, sizePx = 1024, highResolution = true)!!
+        assertTrue(normal.endsWith("&zoom=16&size=1024*1024&scale=1"))
+        assertEquals(normal.replace("&scale=1", "&scale=2"), hd)
+        assertTrue(AmapWebServiceClient.buildStaticMapUrl("test", center)!!.endsWith("&size=512*512&scale=1"))
+
+        // 高德在最大级别只扩大图片尺寸，不再提升缩放级别，会改变地理范围。
+        val maxZoom = AmapWebServiceClient.buildStaticMapUrl("test", center, zoom = 17, highResolution = true)!!
+        assertTrue(maxZoom.endsWith("&zoom=17&size=512*512&scale=1"))
     }
 
     @Test

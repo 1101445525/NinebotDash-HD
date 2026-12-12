@@ -1,6 +1,23 @@
 <div align="center">
-  <img src="assets/app-icon.png" alt="NinebotDash Icon" width="112" />
-  <h1>NinebotDash</h1>
+  <img src="assets/app-icon.png" alt="骑迹 HD" width="112" />
+  <h1>骑迹 HD · NinebotDash-HD</h1>
+  <p>基于 Fancy（zyfzsi）的 <a href="https://github.com/zyfzsi/NinebotDash/tree/v1.7.1">NinebotDash v1.7.1</a> 的非官方衍生版，修改于 2026-12-12。</p>
+</div>
+
+### 安卓全屏地图
+
+在应用里配置自己的高德 Web 服务 Key，选择「全屏地图」或声明全屏地图能力的主题。日间和夜间自动请求双倍分辨率，保留原有视野和导航坐标。高清底图会增加流量，普通小地图维持原来的分辨率。iOS 地图未改动。
+
+应用名为「骑迹 HD」，包名为 `io.github.u1101445525.rideatlas`，可与原版共存。原版设置和已导入主题需要单独配置。此仓库包含完整应用源码，不能作为主题导入。
+
+在 [GitHub Actions](https://github.com/1101445525/NinebotDash-HD/actions) 中打开本仓库成功的构建，在 Artifacts 中下载 Android APK 压缩包。未配置发布密钥的构建使用临时测试签名，后续构建可能无法覆盖安装。
+
+保留原作者署名和 [LICENSE](LICENSE)、[NOTICE](NOTICE)。下方为上游说明，其中的版本、下载和更新链接指向原项目。
+
+---
+
+<div align="center">
+  <h2>NinebotDash 上游项目说明</h2>
   <p><strong>九号全彩仪表跨平台开源自定义投屏工具（iOS · Android · macOS）</strong></p>
 
   <p>

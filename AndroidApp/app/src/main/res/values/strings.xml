@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 2026-12-12 · 骑迹 HD，基于 NinebotDash 的非官方修改版。 -->
 <resources>
-    <string name="app_name">NinebotDash</string>
+    <string name="app_name">骑迹 HD</string>
 </resources>
